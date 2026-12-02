@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quote Generator with History</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      background-color: #f3f4f6;
+      margin: 0;
+      padding: 40px 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .card {
+      background: #ffffff;
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.25rem;
+      color: #111827;
+    }
+    .quote-box {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 18px;
+    }
+    .quote-text {
+      font-size: 1.15rem;
+      font-style: italic;
+      color: #1e293b;
+      margin: 0 0 10px;
+      line-height: 1.5;
+    }
+    .quote-author {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #475569;
+      margin: 0;
+    }
+    button {
+      padding: 12px 20px;
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #1d4ed8;
+    }
+    button:disabled {
+      background-color: #93c5fd;
+      cursor: not-allowed;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .history-item {
+      padding: 14px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      background-color: #f9fafb;
+    }
+    .history-quote {
+      font-size: 0.95rem;
+      color: #1f2937;
+      margin: 0 0 6px;
+    }
+    .history-meta {
+      font-size: 0.8rem;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top: Active Quote Generator -->
+    <div class="card">
+      <h2>Random Quote Generator</h2>
+      <div class="quote-box">
+        <p class="quote-text" id="currentQuote">Click "Get New Quote" to fetch a quote from the API.</p>
+        <p class="quote-author" id="currentAuthor"></p>
+      </div>
+      <button id="fetchBtn" onclick="getNewQuote()">Get New Quote</button>
+    </div>
+
+    <!-- Bottom: Database History -->
+    <div class="card">
+      <h2>Previously Fetched Quotes (History)</h2>
+      <div id="historyList" class="history-list">
+        <p class="history-meta">Loading history...</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function getNewQuote() {
+      const btn = document.getElementById("fetchBtn");
+      btn.disabled = true;
+      btn.textContent = "Fetching...";
+
+      try {
+        const response = await fetch("/api/quote/new", { method: "POST" });
+        if (response.ok) {
+          const data = await response.json();
+          document.getElementById("currentQuote").textContent = `"${data.quote}"`;
+          document.getElementById("currentAuthor").textContent = `— ${data.author}`;
+          await loadHistory();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Get New Quote";
+      }
+    }
+
+    async function loadHistory() {
+      const response = await fetch("/api/history");
+      const history = await response.json();
+      const historyList = document.getElementById("historyList");
+
+      if (history.length === 0) {
+        historyList.innerHTML = '<p class="history-meta">No quotes saved yet.</p>';
+        return;
+      }
+
+      historyList.innerHTML = history
+        .map(
+          (item) => `
+          <div class="history-item">
+            <p class="history-quote">"${escapeHtml(item.quote)}"</p>
+            <div class="history-meta">— ${escapeHtml(item.author)} • ${item.fetched_at}</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>
